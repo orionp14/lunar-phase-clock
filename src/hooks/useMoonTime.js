@@ -9,7 +9,7 @@ const MINUTE = 60000
 const FOLLOW = 90 // ms, how closely the display trails the scrubber
 const GLIDE = 800 // ms, reset; the brief allows 900 including the first and last frame
 
-const glideCurve = (t) => 1 - (1 - t) ** 4 // the shape of --ease-glide
+const glideCurve = (t) => 1 - (1 - t) ** 4
 
 /**
  * Where a glide to `to` begins. A jump of years would flash through hundreds of editions, so

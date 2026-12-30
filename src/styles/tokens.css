@@ -12,7 +12,7 @@
 
   /* Type */
   --font: 'Inter Tight Variable', 'Helvetica Neue', Arial, sans-serif;
-  --type-display: 500 clamp(2.5rem, 7vw, 6.5rem) / 0.95 var(--font);
+  --type-display: 500 clamp(min(2.5rem, 12.5vw), 7vw, 6.5rem) / 0.95 var(--font); /* 12.5vw: enlarged text still fits a phone */
   --wght-new: 200; /* display weight at 0% lit */
   --wght-full: 800; /* display weight at 100% lit */
   --type-edition: 500 clamp(1.375rem, 2.6vw, 2.5rem) / 1 var(--font);
@@ -35,12 +35,11 @@
   --poster-moon: 720px;
 
   /* Motion */
-  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-ui: 200ms;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); }
 body { font: var(--type-label); font-variant-numeric: tabular-nums; }
-#root { height: 100dvh; overflow: hidden; }
+#root { height: 100dvh; overflow: hidden auto; container-type: size; } /* scrolls only if enlarged text cannot fit */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

@@ -1,11 +1,13 @@
 /* Two layouts from one grid. Upright screens stack heading, moon and controls. Wide ones
-   let the moon rise between the heading and the edition number. */
+   let the moon rise between the heading and the edition number. The queries below measure the
+   page in rem, so enlarged text picks the layout a smaller screen would get. */
+
+@property --moon { syntax: '<length>'; inherits: true; initial-value: 0px; }
 
 .clock {
-  height: 100%;
-  container-type: size;
+  min-height: 100%;
   display: grid;
-  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  grid-template: auto minmax(45cqmin, 1fr) auto / minmax(0, 1fr) auto;
 }
 
 .heading, .catalogue { z-index: 1; padding-top: max(var(--margin), env(safe-area-inset-top)); pointer-events: none; }
@@ -24,9 +26,10 @@
 .phase span { display: block; }
 .phase-room { grid-area: 1 / 1; display: grid; visibility: hidden; }
 .phase-room span { font-weight: var(--wght-full); }
-.date { margin: var(--gap) 0 0; width: 0; white-space: nowrap; }
+.date, .find { width: max-content; max-width: calc(100cqw - 2 * var(--margin)); }
+.date { margin: var(--gap) 0 0; }
 
-.find { display: flex; align-items: center; gap: var(--gap); width: 0; min-height: var(--tap); white-space: nowrap; }
+.find { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--gap); min-height: var(--tap); white-space: nowrap; }
 .find > * { flex: none; pointer-events: auto; }
 .find button {
   padding: 0;
@@ -72,9 +75,10 @@
 .reset::after { content: ''; position: absolute; inset: 50% 0 auto; height: var(--tap); translate: 0 -50%; }
 .reset:hover { background: var(--ink); color: var(--bg); }
 
-/* The moon is 90% of its square, so 56 / 0.9 makes it 56% of the smaller side. */
-.stage { grid-area: 2 / 1 / 3 / 3; min-height: 0; display: grid; place-content: center; }
-.moon { position: relative; width: calc(56cqmin / 0.9); aspect-ratio: 1; pointer-events: none; }
+/* The moon is 90% of its square, so 56 / 0.9 makes it 56% of the smaller side, or less if the
+   stage is too short. --moon is measured against the page, 100cqh against the stage. */
+.stage { grid-area: 2 / 1 / 3 / 3; min-height: 0; container-type: size; display: grid; place-content: center; --moon: calc(56cqmin / 0.9); }
+.moon { position: relative; width: min(var(--moon), (100cqh - var(--gap)) / 0.9); aspect-ratio: 1; pointer-events: none; }
 .phase-disc { position: absolute; inset: 0; fill: var(--moon-dark-target); }
 .phase-disc path { fill: var(--moon-albedo); }
 .drag-disc {
@@ -105,7 +109,7 @@
 .tick.today { width: 2px; height: calc(var(--tick) * 2); margin-left: -1px; background: var(--ink); }
 .mark { position: absolute; bottom: calc(var(--tick) * 2.5); width: var(--tick); height: var(--tick); margin-left: calc(var(--tick) / -2); border-radius: 50%; }
 .mark.new { background: var(--moon-dark-target); }
-.mark.full { background: var(--moon-albedo); }
+.mark.full { background: var(--moon-albedo); box-shadow: 0 0 0 1px var(--ink-soft); }
 
 .scrubber input {
   position: absolute;
@@ -129,19 +133,31 @@
 .readouts dd { margin: 0; white-space: nowrap; }
 .readouts .value { font: var(--type-readout); font-variant-numeric: tabular-nums; }
 
-@media (max-width: 40rem) {
+@container (max-width: 34rem) {
   .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-aspect-ratio: 5/4) {
+@container (max-width: 13rem) {
+  .readouts { grid-template-columns: minmax(0, 1fr); }
+}
+/* Too narrow for the name and the button side by side. */
+@container (max-width: 19rem) {
+  .clock { grid-template-rows: auto auto minmax(45cqmin, 1fr) auto; }
+  .catalogue { grid-area: 2 / 1 / 3 / 3; padding: 0 var(--margin); display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
+  .reset { margin: 0; }
+  .stage { grid-row: 3; }
+  .controls { grid-row: 4; }
+}
+@container (min-aspect-ratio: 5/4) and (min-width: 30rem) {
+  .clock { grid-template-rows: auto minmax(0, 1fr) auto; }
   .stage { grid-row: 1 / 3; }
 }
 /* Nearly square: save a row by setting the links beside the date. */
-@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 1249/1000) {
+@container (min-aspect-ratio: 1/1) and (max-aspect-ratio: 1249/1000) and (min-width: 36rem) {
   .date { grid-area: 2 / 1; }
-  .find { grid-area: 2 / 1; margin: var(--gap) 0 0 13rem; min-height: 0; height: 1lh; }
+  .find { grid-area: 2 / 1; margin: var(--gap) 0 0.5rem 13rem; min-height: 0; height: 1lh; align-content: center; }
 }
 /* A phone on its side: stack the links in the narrow space left of the moon. */
-@media (min-aspect-ratio: 5/4) and (max-height: 30rem) {
+@container (min-aspect-ratio: 5/4) and (min-width: 30rem) and (max-height: 30rem) {
   .date { margin-top: var(--gap-small); }
   .find { flex-direction: column; align-items: start; gap: 0; min-height: 0; }
   .find button { height: 1.75rem; }

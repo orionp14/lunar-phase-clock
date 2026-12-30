@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FIRST_DATE, LAST_DATE } from '../utils/dates.js'
+import { FIRST_DATE, LAST_DATE, noonOf } from '../utils/dates.js'
 
 const NOTE = 2500 // ms a result stays on a button
 
@@ -29,12 +29,18 @@ export default function FindMoon({ found, onFind, onCopy, onSave }) {
         className="find"
         onSubmit={(e) => {
           e.preventDefault()
+          // A browser without a date picker shows a plain text field, which accepts anything.
+          if (noonOf(field.current.value) === null) {
+            field.current.setCustomValidity(`Use a date from ${FIRST_DATE} to ${LAST_DATE}`)
+            field.current.reportValidity()
+            return
+          }
           onFind(field.current.value)
           setOpen(false)
         }}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
       >
-        <input ref={field} type="date" aria-label="Date of your moon" min={FIRST_DATE} max={LAST_DATE} defaultValue={found ?? ''} required />
+        <input ref={field} type="date" aria-label="Date of your moon" min={FIRST_DATE} max={LAST_DATE} defaultValue={found ?? ''} required onInput={(e) => e.currentTarget.setCustomValidity('')} />
         <button type="submit">Show</button>
         <button type="button" onClick={() => setOpen(false)}>Cancel</button>
       </form>
