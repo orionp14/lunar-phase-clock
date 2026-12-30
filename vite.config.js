@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({ plugins: [react()] })
+// A relative base lets the built site run at any address, subfolders included.
+export default defineConfig({ base: './', plugins: [react()] })

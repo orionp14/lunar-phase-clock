@@ -65,7 +65,7 @@ Nothing overlaps at 320x568, 375x667, 768x1024, 844x390 or 1440x900, with the da
 ## Still to do
 
 - Try it on a real phone, and in Safari and Firefox.
-- Before publishing: page description, icon and link preview image.
+- Publish to GitHub Pages. `.github/workflows/publish.yml` does it on every push to main.
 
 ## Not in v1
 
