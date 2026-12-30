@@ -1,85 +1,79 @@
-/* Two layouts from one grid. Upright screens stack heading, moon and controls. Wide ones
-   let the moon rise between the heading and the edition number. The queries below measure the
-   page in rem, so enlarged text picks the layout a smaller screen would get. */
-
-@property --moon { syntax: '<length>'; inherits: true; initial-value: 0px; }
+/* The date above, the moon between, what it is below, and a ruler of days along the foot. The
+   date, the moon and the ruler's middle share one axis; everything else keeps to
+   the corners. The queries measure the page in rem, so enlarged text picks the layout a smaller
+   screen would get. */
 
 .clock {
   min-height: 100%;
   display: grid;
-  grid-template: auto minmax(45cqmin, 1fr) auto / minmax(0, 1fr) auto;
+  grid-template: 'bar bar' auto 'stage stage' minmax(45cqmin, 1fr) 'name facts' auto 'scrubber scrubber' auto / auto minmax(0, 1fr);
+  padding: max(var(--margin), env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right))
+    max(var(--margin), env(safe-area-inset-bottom)) max(var(--margin), env(safe-area-inset-left));
 }
+.clock p, .clock h1 { margin: 0; }
 
-.heading, .catalogue { z-index: 1; padding-top: max(var(--margin), env(safe-area-inset-top)); pointer-events: none; }
-.heading { grid-area: 1 / 1; padding-left: max(var(--margin), env(safe-area-inset-left)); display: grid; justify-content: start; }
-.catalogue { grid-area: 1 / 2; padding-right: max(var(--margin), env(safe-area-inset-right)); text-align: right; }
-
-/* Phase name: weight follows illumination, and the reserved room never changes. */
-.phase, .phase-room span {
-  grid-area: 1 / 1;
-  margin: 0;
-  font: var(--type-display);
-  letter-spacing: var(--track-display);
-  white-space: pre-line;
-}
-.phase { font-weight: calc(var(--wght-new) + (var(--wght-full) - var(--wght-new)) * var(--lit, 0)); }
-.phase span { display: block; }
-.phase-room { grid-area: 1 / 1; display: grid; visibility: hidden; }
-.phase-room span { font-weight: var(--wght-full); }
-.date, .find { width: max-content; max-width: calc(100cqw - 2 * var(--margin)); }
-.date { margin: var(--gap) 0 0; }
-
-.find { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--gap); min-height: var(--tap); white-space: nowrap; }
-.find > * { flex: none; pointer-events: auto; }
-.find button {
+.bar { grid-area: bar; z-index: 1; display: grid; grid-template: 'edition actions' auto 'date date' auto / auto 1fr; align-items: center; gap: 0.5rem var(--gap); }
+.edition { grid-area: edition; color: var(--ink-soft); }
+.actions { grid-area: actions; display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: clamp(1rem, 2vw, 1.75rem); white-space: nowrap; }
+.bar button {
+  position: relative;
   padding: 0;
-  height: var(--tap);
   border: 0;
   background: none;
   color: var(--ink-soft);
-  font: var(--type-label);
-  text-decoration: underline;
-  text-decoration-color: var(--hairline);
-  text-underline-offset: 0.3em;
+  font: inherit;
   cursor: pointer;
+  transition: color var(--dur-ui);
 }
-.find button:hover { color: var(--ink); text-decoration-color: currentColor; }
-.find input {
-  padding: var(--gap-small);
-  border: 1px solid var(--ink-soft);
-  border-radius: 0;
+.bar button::after { content: ''; position: absolute; inset: 50% -0.375rem auto; height: var(--tap); translate: 0 -50%; }
+.bar button:hover { color: var(--ink); }
+
+/* A result shows in place of a button's words without changing its width. */
+.label { display: grid; justify-items: center; }
+.label > span { grid-area: 1 / 1; }
+.label > [data-hidden] { opacity: 0; }
+
+/* The date, and the field it turns into on the same spot. */
+.date { grid-area: date; justify-self: center; display: grid; align-items: center; height: 1.75rem; }
+.date > button { color: var(--ink); }
+.date > button span + span { padding-bottom: 0.15em; border-bottom: 1px solid var(--hairline); transition: border-color var(--dur-ui); }
+.date > button:hover span + span { border-color: currentColor; }
+.date-field { position: relative; }
+.date-boxes { display: flex; align-items: center; border-bottom: 1px solid var(--ink-soft); }
+.date-boxes[data-problem] { border-color: var(--accent); }
+.date-boxes i { color: var(--ink-soft); font-style: normal; opacity: 0.6; }
+.date-boxes input {
+  width: 2.1em;
+  padding: 0.1em 0;
+  border: 0;
+  border-radius: 3px;
+  outline: 0;
   background: none;
   color: var(--ink);
-  font: var(--type-field);
+  caret-color: var(--accent);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
-.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-
-.edition { margin: 0; font: var(--type-edition); font-variant-numeric: tabular-nums; }
-.reset {
-  position: relative;
-  margin-top: var(--gap);
-  padding: var(--gap-small) var(--gap);
-  border: 1px solid var(--ink);
-  border-radius: 999px;
-  background: none;
-  color: var(--ink);
-  font: var(--type-label);
-  white-space: nowrap;
-  cursor: pointer;
-  pointer-events: auto;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity var(--dur-ui), visibility var(--dur-ui);
+.date-boxes .month { width: 2.3em; }
+.date-boxes .year { width: 3.2em; }
+.date-boxes input::placeholder { color: var(--ink-soft); opacity: 0.7; }
+.date-boxes input:focus { background: rgb(from var(--ink) r g b / 0.1); }
+.date-boxes input::selection { background: none; }
+@media (pointer: coarse) {
+  .date-boxes { font-size: max(1rem, 16px); } /* or iOS zooms in on the field */
 }
-.reset[data-shown='true'] { visibility: visible; opacity: 1; }
-.reset::after { content: ''; position: absolute; inset: 50% 0 auto; height: var(--tap); translate: 0 -50%; }
-.reset:hover { background: var(--ink); color: var(--bg); }
+.date-help { position: absolute; top: 50%; left: calc(100% + 0.75rem); translate: 0 -50%; white-space: nowrap; color: var(--accent); }
+.unseen, .bar .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* The moon is 90% of its square, so 56 / 0.9 makes it 56% of the smaller side, or less if the
-   stage is too short. --moon is measured against the page, 100cqh against the stage. */
-.stage { grid-area: 2 / 1 / 3 / 3; min-height: 0; container-type: size; display: grid; place-content: center; --moon: calc(56cqmin / 0.9); }
-.moon { position: relative; width: min(var(--moon), (100cqh - var(--gap)) / 0.9); aspect-ratio: 1; pointer-events: none; }
+/* The moon takes its share of the stage. It is 90% of its square, whose clear edge may hang over. */
+.stage { grid-area: stage; min-height: 0; margin: var(--gap) 0; container-type: size; display: grid; place-content: center; }
+.moon { position: relative; width: calc(100cqmin * var(--moon-fill) / 0.9); aspect-ratio: 1; pointer-events: none; }
 .phase-disc { position: absolute; inset: 0; fill: var(--moon-dark-target); }
+/* The 3D moon fades in over the flat one, which then steps aside. */
+.scene { position: absolute; inset: 0; opacity: 0; }
+.scene[data-drawn='true'] { opacity: 1; transition: opacity var(--dur-arrive) ease-in-out; }
+.phase-disc[data-covered='true'] { visibility: hidden; transition: visibility 0s var(--dur-arrive); }
 .phase-disc path { fill: var(--moon-albedo); }
 .drag-disc {
   position: absolute;
@@ -90,31 +84,41 @@
   cursor: grab;
   pointer-events: auto;
   touch-action: none;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
 }
 .drag-disc[data-dragging] { cursor: grabbing; }
 
-.controls {
-  grid-area: 3 / 1 / 4 / 3;
-  z-index: 1;
-  padding: 0 max(var(--margin), env(safe-area-inset-right)) max(var(--margin), env(safe-area-inset-bottom))
-    max(var(--margin), env(safe-area-inset-left));
-}
+/* Moonlight. It may spill past the stage, behind the words, but never makes the page scroll. */
+.clock { isolation: isolate; }
+.stage { contain: layout; z-index: -1; }
+.glow { position: absolute; inset: 0; display: grid; place-content: center; }
+.glow canvas { width: calc(100cqmin * var(--moon-fill) * 3.4); aspect-ratio: 1; }
 
-/* Scrubber: a ruler drawn behind a native range input. */
-.scrubber { position: relative; height: var(--tap); --thumb: 3px; --tick: 0.5rem; }
-.ruler { position: absolute; inset: 0 calc(var(--thumb) / 2); border-bottom: 1px solid var(--hairline); }
-.tick { position: absolute; bottom: 0; width: 1px; height: var(--tick); margin-left: -0.5px; background: var(--ink-soft); }
-.tick.today { width: 2px; height: calc(var(--tick) * 2); margin-left: -1px; background: var(--ink); }
-.mark { position: absolute; bottom: calc(var(--tick) * 2.5); width: var(--tick); height: var(--tick); margin-left: calc(var(--tick) / -2); border-radius: 50%; }
-.mark.new { background: var(--moon-dark-target); }
-.mark.full { background: var(--moon-albedo); box-shadow: 0 0 0 1px var(--ink-soft); }
+/* What it is: the name, and two facts level with it. */
+.name { grid-area: name; align-self: last baseline; display: grid; font: var(--type-display); letter-spacing: var(--track-display); white-space: nowrap; }
+.name span { grid-area: 1 / 1; margin-left: -0.05em; } /* line the letter up, not its side space */
+.facts { grid-area: facts; align-self: last baseline; text-align: right; color: var(--ink-soft); white-space: nowrap; }
+.facts b { color: var(--ink); font-weight: inherit; }
+
+/* Scrubber: a ruler drawn behind a native range input, new and full moons dated beneath. */
+.scrubber { grid-area: scrubber; position: relative; height: 3.75rem; margin-top: 1rem; --thumb: 0.6875rem; --tick: 0.375rem; --base: 1.5rem; }
+.ruler { position: absolute; inset: 0 0 var(--base); }
+.tick { position: absolute; bottom: 0; width: 1px; height: var(--tick); margin-left: -0.5px; background: var(--hairline); }
+.tick.fifth { height: calc(var(--tick) * 1.8); background: var(--ink-soft); }
+.tick.today { height: calc(var(--tick) * 3); background: var(--ink); }
+.mark { position: absolute; bottom: 0.9375rem; width: 0.5625rem; height: 0.5625rem; margin-left: -0.28125rem; border-radius: 50%; }
+.mark.new { box-shadow: inset 0 0 0 1px var(--ink-soft); }
+.mark.full { background: var(--ink); }
+.mark > span { position: absolute; top: calc(100% + 1.3375rem); left: 50%; translate: -50% 0; font: var(--type-small); color: var(--ink-soft); white-space: nowrap; }
+.mark > [data-edge='start'] { left: 0; translate: none; }
+.mark > [data-edge='end'] { left: auto; right: 0; translate: none; }
 
 .scrubber input {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  inset: 0 auto auto calc(var(--thumb) / -2); /* the line, not the handle, meets the ends */
+  width: calc(100% + var(--thumb));
   height: 100%;
   margin: 0;
   background: none;
@@ -125,43 +129,46 @@
 }
 .scrubber input::-webkit-slider-runnable-track { height: 100%; background: none; }
 .scrubber input::-moz-range-track { height: 100%; background: none; }
-.scrubber input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 100%; background: var(--accent); }
-.scrubber input::-moz-range-thumb { width: var(--thumb); height: 100%; border: 0; border-radius: 0; background: var(--accent); }
+/* A handle on a line, painted only above the dates. */
+.scrubber input { --handle: radial-gradient(circle at 50% calc(var(--thumb) / 2), var(--accent) calc(var(--thumb) / 2 - 0.5px), transparent calc(var(--thumb) / 2)), linear-gradient(var(--accent), var(--accent)) top / 2px calc(100% - var(--base)) no-repeat; }
+.scrubber input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 100%; background: var(--handle); }
+.scrubber input::-moz-range-thumb { width: var(--thumb); height: 100%; border: 0; border-radius: 0; background: var(--handle); }
 
-.readouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin: var(--gap) 0 0; }
-.readouts dt { color: var(--ink-soft); }
-.readouts dd { margin: 0; white-space: nowrap; }
-.readouts .value { font: var(--type-readout); font-variant-numeric: tabular-nums; }
-
-@container (max-width: 34rem) {
-  .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Phones and tablets: room for a thumb on the date, and its errors beneath it. */
+@container (max-width: 30rem) or ((max-width: 63.99rem) and (min-height: 40.01rem)) {
+  .date-help { top: calc(100% + 0.25rem); left: 50%; translate: -50% 0; }
 }
-@container (max-width: 13rem) {
-  .readouts { grid-template-columns: minmax(0, 1fr); }
+@container (max-width: 47.99rem) and (min-height: 40.01rem) {
+  .bar { row-gap: 0.75rem; }
+  .date { height: var(--tap); }
 }
-/* Too narrow for the name and the button side by side. */
+/* Text enlarged on a phone: date only the full moons, and set the facts below the name. */
 @container (max-width: 19rem) {
-  .clock { grid-template-rows: auto auto minmax(45cqmin, 1fr) auto; }
-  .catalogue { grid-area: 2 / 1 / 3 / 3; padding: 0 var(--margin); display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
-  .reset { margin: 0; }
-  .stage { grid-row: 3; }
-  .controls { grid-row: 4; }
+  .mark.new > span { display: none; }
+  .date { height: auto; min-height: 1.75rem; }
+  .date-help { position: static; translate: none; text-align: center; }
+  .clock { grid-template: 'bar' auto 'stage' minmax(45cqmin, 1fr) 'name' auto 'facts' auto 'scrubber' auto / minmax(0, 1fr); }
+  .facts { margin-top: 0.5rem; text-align: left; }
 }
-@container (min-aspect-ratio: 5/4) and (min-width: 30rem) {
-  .clock { grid-template-rows: auto minmax(0, 1fr) auto; }
-  .stage { grid-row: 1 / 3; }
+@container (min-width: 48rem) {
+  .bar { grid-template: 'edition date actions' auto / 1fr auto 1fr; }
 }
-/* Nearly square: save a row by setting the links beside the date. */
-@container (min-aspect-ratio: 1/1) and (max-aspect-ratio: 1249/1000) and (min-width: 36rem) {
-  .date { grid-area: 2 / 1; }
-  .find { grid-area: 2 / 1; margin: var(--gap) 0 0.5rem 13rem; min-height: 0; height: 1lh; align-content: center; }
+/* Short screens: give the height to the moon. */
+@container (max-height: 40rem) {
+  .stage { margin: 0.375rem 0; --moon-fill: 1; }
+  .scrubber { height: 3.25rem; margin-top: 0.375rem; }
 }
-/* A phone on its side: stack the links in the narrow space left of the moon. */
-@container (min-aspect-ratio: 5/4) and (min-width: 30rem) and (max-height: 30rem) {
-  .date { margin-top: var(--gap-small); }
-  .find { flex-direction: column; align-items: start; gap: 0; min-height: 0; }
-  .find button { height: 1.75rem; }
-}
+
+/* On arrival the words settle in as the moonlight comes up. */
+@keyframes arrive { from { opacity: 0; translate: 0 0.5rem; } }
+@keyframes glow { from { opacity: 0; } }
+.bar, .scrubber, .name, .facts { animation: arrive var(--dur-arrive) var(--ease-out) backwards; }
+.name, .facts { animation-delay: 80ms; }
+.scrubber { animation-delay: 160ms; }
+.phase-disc { animation: glow var(--dur-arrive) ease-out 300ms backwards; } /* the 3D moon is usually ready before this shows */
+.glow { animation: glow calc(var(--dur-arrive) * 2) ease-out backwards; }
 @media (prefers-reduced-motion: reduce) {
-  .reset { transition: none; }
+  .bar, .scrubber, .name, .facts, .glow, .phase-disc { animation: none; }
+  .scene[data-drawn='true'], .phase-disc[data-covered='true'] { transition: none; }
+  .bar button, .bar span { transition: none; }
 }

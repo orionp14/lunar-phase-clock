@@ -6,10 +6,12 @@ import { reducedMotion } from '../utils/motion.js'
 export const DAY = 86400000
 export const RANGE = 30 // days either side of the scrubber's center
 const MINUTE = 60000
-const FOLLOW = 90 // ms, how closely the display trails the scrubber
-const GLIDE = 800 // ms, reset; the brief allows 900 including the first and last frame
+const FOLLOW = 70 // ms, how closely the display trails the scrubber
+const COAST = 340 // ms, how slowly the ball comes to rest after a throw
+const FARTHEST = 9 * DAY // of one throw
 
-const glideCurve = (t) => 1 - (1 - t) ** 4
+const glideTime = (distance) => 700 + 25 * Math.min(30, Math.abs(distance) / DAY) // ms
+const glideCurve = (t) => 1 - (1 - t ** 1.6) ** 3.2 // eases in, then settles slowly
 
 /**
  * Where a glide to `to` begins. A jump of years would flash through hundreds of editions, so
@@ -36,7 +38,7 @@ export function useMoonTime(paint, linkedDate) {
   latestPaint.current = paint
 
   const time = useMemo(() => {
-    const t = { center, target: center, found: linkedDate, frame: 0, following: false }
+    const t = { center, target: center, found: linkedDate, frame: 0, following: false, speed: 0, ease: FOLLOW }
 
     const show = (ms, thumb) => {
       displayDate.current = ms
@@ -45,23 +47,31 @@ export function useMoonTime(paint, linkedDate) {
     const stop = () => {
       cancelAnimationFrame(t.frame)
       t.frame = 0
+      t.speed = 0
     }
     const animate = (step) => {
-      stop()
+      cancelAnimationFrame(t.frame)
       const tick = (at) => {
         t.frame = step(at) ? requestAnimationFrame(tick) : 0
       }
       t.frame = requestAnimationFrame(tick)
     }
 
+    // A critically damped spring: starts and stops without a jerk and never overshoots.
     const follow = () => {
       let last
       animate((at) => {
         const elapsed = last === undefined ? 16 : at - last
         last = at
-        const gap = t.target - displayDate.current
-        const done = Math.abs(gap) < MINUTE
-        show(done ? t.target : displayDate.current + gap * (1 - Math.exp(-elapsed / FOLLOW)), t.target)
+        const gap = displayDate.current - t.target
+        const pull = t.speed + gap / t.ease
+        const fade = Math.exp(-elapsed / t.ease)
+        const left = (gap + pull * elapsed) * fade
+        t.speed = pull * fade - left / t.ease
+        const done = Math.abs(left) < MINUTE && Math.abs(t.speed) * 100 < MINUTE
+        if (done) t.speed = 0
+        const now = done ? t.target : t.target + left
+        show(now, t.ease === COAST ? now : t.target)
         return !done
       })
       t.following = true
@@ -80,10 +90,12 @@ export function useMoonTime(paint, linkedDate) {
         return
       }
       const from = glideStart(displayDate.current, ms)
+      const length = glideTime(ms - from)
+      t.speed = 0
       let start
       animate((at) => {
         start ??= at
-        const share = Math.min(1, (at - start) / GLIDE)
+        const share = Math.min(1, (at - start) / length)
         const now = share === 1 ? t.target : from + (t.target - from) * glideCurve(share)
         show(now, now)
         return share < 1
@@ -102,14 +114,26 @@ export function useMoonTime(paint, linkedDate) {
         if (direct || reducedMotion()) {
           stop()
           show(t.target, t.target)
-        } else if (!t.frame || !t.following) {
-          follow()
+        } else {
+          t.ease = FOLLOW
+          if (!t.frame || !t.following) follow()
         }
+      },
+      /** Let go of the ball at `speed`, in ms of date per ms. It coasts to a stop. */
+      release(speed) {
+        if (reducedMotion()) return
+        const reach = Math.min(FARTHEST, Math.max(-FARTHEST, speed * COAST))
+        const from = displayDate.current
+        this.goTo(from + reach)
+        t.ease = COAST
+        t.speed = (t.target - from) / COAST // exactly enough to arrive
       },
       /** Step from the last requested time, so quick key presses add up. */
       nudge(ms) {
         this.goTo(t.target + ms)
       },
+      /** The time asked for, which the moon may still be on its way to. */
+      asked: () => t.target,
       /** End any animation now and return the settled time. */
       settle() {
         stop()

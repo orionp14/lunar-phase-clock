@@ -1,20 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import FindMoon from './components/FindMoon.jsx'
+import Header from './components/Header.jsx'
 import Moon from './components/Moon.jsx'
 import Scrubber from './components/Scrubber.jsx'
-import { DAY, RANGE, useMoonTime } from './hooks/useMoonTime.js'
+import { DAY, useMoonTime } from './hooks/useMoonTime.js'
 import { dateInLink, linkFor, noonOf, toDate } from './utils/dates.js'
-import { formatAge, formatDate, formatDay, formatEvent, formatPercent, formatWait } from './utils/format.js'
-import { getMoon, phaseName } from './utils/lunarMath.js'
+import { formatAge, formatDate, formatDay, formatEvent, formatPercent } from './utils/format.js'
+import { getMoon } from './utils/lunarMath.js'
 import { download, makePoster } from './utils/poster.js'
-
-const ALL_NAMES = [0, 45, 90, 135, 180, 225, 270, 315].map(phaseName)
-const READOUTS = [
-  ['illumination', 'Illumination'],
-  ['age', 'Lunar age'],
-  ['full', 'Next full moon'],
-  ['new', 'Next new moon'],
-]
+import { changeTitle } from './utils/titleChange.js'
 
 export default function App() {
   // Text that changes every frame is written straight to these elements.
@@ -30,18 +23,12 @@ export default function App() {
     const write = (name, text) => {
       if (parts[name].textContent !== text) parts[name].textContent = text
     }
-    const [first, second] = moon.phaseName.split(' ')
-    write('first', first)
-    write('second', second)
-    parts.name.style.setProperty('--lit', moon.illumination)
+    changeTitle(parts.name, moon.phaseName)
     write('date', format(display))
     write('edition', `No. ${moon.lunation}`)
-    write('illumination', formatPercent(moon.illumination))
+    write('lit', formatPercent(moon.illumination))
     write('age', formatAge(moon.ageDays))
-    write('full', formatWait(moon.nextFullMoon - display))
-    write('fullDate', formatEvent(moon.nextFullMoon))
-    write('new', formatWait(moon.nextNewMoon - display))
-    write('newDate', formatEvent(moon.nextNewMoon))
+    write('next', `Next full moon ${formatEvent(moon.nextFullMoon)}. Next new moon ${formatEvent(moon.nextNewMoon)}.`)
     parts.slider.value = (thumb - center) / DAY
     if (parts.spoken !== target) {
       parts.spoken = target
@@ -58,6 +45,7 @@ export default function App() {
   const goTo = useCallback((ms) => time.goTo(ms), [time])
   const nudge = useCallback((ms) => time.nudge(ms), [time])
   const drag = useCallback((ms) => time.goTo(ms, true), [time])
+  const release = useCallback((speed) => time.release(speed), [time])
 
   // The address bar holds a date only after the visitor opens or copies a link.
   const setAddress = (date) => history.replaceState(null, '', linkFor(date, location.href))
@@ -65,6 +53,7 @@ export default function App() {
     setAddress(null)
     time.find(date)
   }
+  const dayShown = () => toDate(time.asked())
   const copyLink = async () => {
     const date = toDate(time.settle())
     time.goTo(noonOf(date), true) // show exactly what the link will show
@@ -73,7 +62,7 @@ export default function App() {
       await navigator.clipboard.writeText(location.href)
       return 'Copied'
     } catch {
-      return 'Link is in the address bar'
+      return 'In the URL'
     }
   }
   const savePoster = async () => {
@@ -90,55 +79,25 @@ export default function App() {
   const reset = () => {
     setAddress(null)
     time.reset()
-    parts.slider.focus({ focusVisible: false }) // the pill is about to hide, so keep the keyboard's place
+    parts.slider.focus({ focusVisible: false }) // the button is about to go, so keep the keyboard's place
   }
 
   return (
     <main className="clock">
-      <header className="heading">
-        <h1 className="phase" ref={part('name')}>
-          <span ref={part('first')} /> <span ref={part('second')} />
-        </h1>
-        {/* Invisible copies at full weight hold the width of the longest name. */}
-        <div className="phase-room" aria-hidden="true">
-          {ALL_NAMES.map((name) => (
-            <span key={name}>{name.replace(' ', '\n')}</span>
-          ))}
-        </div>
-        <p className="date" ref={part('date')} />
-        <FindMoon found={found} onFind={find} onCopy={copyLink} onSave={savePoster} />
-      </header>
-
-      <div className="catalogue">
-        <p className="edition" ref={part('edition')} />
-        <button type="button" className="reset" data-shown={!live} onClick={reset}>
-          Reset to today
-        </button>
-      </div>
+      <Header part={part} found={found} live={live} dayShown={dayShown} onFind={find} onCopy={copyLink} onSave={savePoster} onReset={reset} />
 
       <div className="stage">
-        <Moon
-          displayDate={displayDate}
-          redraws={redraws}
-          firstEdition={getMoon(center - RANGE * DAY).lunation}
-          lastEdition={getMoon(center + RANGE * DAY).lunation}
-          onDrag={drag}
-          capture={capture}
-        />
+        <Moon displayDate={displayDate} redraws={redraws} onDrag={drag} onRelease={release} capture={capture} />
       </div>
 
-      <div className="controls">
-        <Scrubber ref={part('slider')} center={center} goTo={goTo} nudge={nudge} />
-        <dl className="readouts">
-          {READOUTS.map(([key, label]) => (
-            <div key={key}>
-              <dt>{label}</dt>
-              <dd className="value" ref={part(key)} />
-              {(key === 'full' || key === 'new') && <dd ref={part(`${key}Date`)} />}
-            </div>
-          ))}
-        </dl>
+      <h1 className="name" ref={part('name')} />
+      <div className="facts">
+        <p><b ref={part('lit')} /> lit</p>
+        <p><b ref={part('age')} /> old</p>
+        <p className="unseen" ref={part('next')} />
       </div>
+
+      <Scrubber ref={part('slider')} center={center} goTo={goTo} nudge={nudge} />
     </main>
   )
 }

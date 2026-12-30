@@ -1,10 +1,10 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Color, WebGLRenderer } from 'three'
-import { getEdition, prepareEditions } from '../utils/editions.js'
+import { cratersAt } from '../utils/craters.js'
 import { getMoon } from '../utils/lunarMath.js'
-import { CAMERA_DISTANCE, CANVAS_FOV } from '../utils/view.js'
-import { ceramicLight } from './ceramicLight.js'
+import { CAMERA_DISTANCE, CANVAS_FOV, pose } from '../utils/view.js'
+import { ceramicSurface, layTerrain, showCraters } from './ceramicSurface.js'
 import { useParallax } from './useParallax.js'
 
 // Three.js divides diffuse light by pi, so an intensity of pi returns the albedo itself.
@@ -20,7 +20,9 @@ function readPalette() {
 function renderAt(pixels, scene, camera) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
   renderer.setSize(pixels, pixels, false)
+  const restore = layTerrain(renderer, 1024) // graphics memory is not shared between canvases
   renderer.render(scene, camera)
+  restore()
   const copy = document.createElement('canvas')
   copy.width = copy.height = pixels
   copy.getContext('2d').drawImage(renderer.domElement, 0, 0)
@@ -31,16 +33,18 @@ function renderAt(pixels, scene, camera) {
 
 function Moon({ displayDate, redraws, onDrawn, capture }) {
   const palette = useMemo(readPalette, [])
-  const mesh = useRef()
+  const stand = useRef() // leans with the mouse
+  const mesh = useRef() // turns with the date
   const material = useRef()
   const ambient = useRef()
   const sun = useRef()
-  const shown = useRef(null)
-  const canvas = useThree((s) => s.gl.domElement)
+  const started = useRef(false)
+  const gl = useThree((s) => s.gl)
+  const canvas = gl.domElement
   const invalidate = useThree((s) => s.invalidate)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
-  useParallax(mesh)
+  useParallax(stand)
 
   useEffect(() => {
     const redraw = () => invalidate()
@@ -52,7 +56,7 @@ function Moon({ displayDate, redraws, onDrawn, capture }) {
   useEffect(() => {
     const lost = () => onDrawn(false)
     const restored = () => {
-      shown.current = null
+      started.current = false
       invalidate()
     }
     canvas.addEventListener('webglcontextlost', lost)
@@ -65,18 +69,19 @@ function Moon({ displayDate, redraws, onDrawn, capture }) {
 
   const update = () => {
     const moon = getMoon(displayDate.current)
-    sun.current.position.set(...moon.sunDirection)
-    if (shown.current === moon.lunation) return
-    if (shown.current === null) requestAnimationFrame(() => onDrawn(true)) // after this frame is drawn
+    const { turn, tilt, sun: lamp } = pose(moon.angle)
+    sun.current.position.set(...lamp)
+    mesh.current.rotation.set(0, turn, tilt, 'ZYX')
+    showCraters(cratersAt(moon.lunation, moon.angle), turn)
+    if (started.current) return
+    started.current = true
+    layTerrain(gl, gl.domElement.width > 800 ? 1024 : 512)
+    requestAnimationFrame(() => onDrawn(true)) // after this frame is drawn
 
-    shown.current = moon.lunation
-    const { geometry, tint } = getEdition(moon.lunation)
-    mesh.current.geometry = geometry
+    // Ambient alone lands on --moon-dark-target. Ambient plus a face-on sun lands on the albedo.
     const { albedo, dark } = palette
-    const glaze = material.current.color.setRGB(albedo.r * tint[0], albedo.g * tint[1], albedo.b * tint[2])
-    // Ambient alone lands on --moon-dark-target whatever the glaze, so the tint cannot be
-    // seen in the dark. Ambient plus a face-on sun lands on the glaze.
-    const fill = ambient.current.color.setRGB(dark.r / glaze.r, dark.g / glaze.g, dark.b / glaze.b)
+    material.current.color.copy(albedo)
+    const fill = ambient.current.color.setRGB(dark.r / albedo.r, dark.g / albedo.g, dark.b / albedo.b)
     sun.current.color.setRGB(1 - fill.r, 1 - fill.g, 1 - fill.b)
   }
   useFrame(update)
@@ -84,10 +89,10 @@ function Moon({ displayDate, redraws, onDrawn, capture }) {
   useEffect(() => {
     capture.current = (pixels) => {
       update()
-      const lean = mesh.current.rotation.clone()
-      mesh.current.rotation.set(0, 0, 0) // no parallax on paper
+      const lean = stand.current.rotation.clone()
+      stand.current.rotation.set(0, 0, 0) // no parallax on paper
       const picture = renderAt(pixels, scene, camera)
-      mesh.current.rotation.copy(lean)
+      stand.current.rotation.copy(lean)
       return picture
     }
     return () => {
@@ -99,17 +104,18 @@ function Moon({ displayDate, redraws, onDrawn, capture }) {
     <>
       <ambientLight ref={ambient} intensity={FULL} />
       <directionalLight ref={sun} intensity={FULL} />
-      <mesh ref={mesh}>
-        <meshStandardMaterial ref={material} roughness={1} metalness={0} onBeforeCompile={ceramicLight} />
-      </mesh>
+      <group ref={stand}>
+        <mesh ref={mesh}>
+          <icosahedronGeometry args={[1, 48]} />
+          <meshStandardMaterial ref={material} roughness={1} metalness={0} dithering onBeforeCompile={ceramicSurface} />
+        </mesh>
+      </group>
     </>
   )
 }
 
 /** The ceramic moon. Reports through `onDrawn` when it appears and if the browser takes WebGL away. */
-export default memo(function MoonScene({ displayDate, redraws, firstEdition, lastEdition, onDrawn, capture }) {
-  useEffect(() => prepareEditions(firstEdition, lastEdition), [firstEdition, lastEdition])
-
+export default memo(function MoonScene({ displayDate, redraws, onDrawn, capture }) {
   return (
     // `flat` turns tone mapping off, so the albedo stays on its token.
     <Canvas flat frameloop="demand" dpr={[1, 2]} camera={{ fov: CANVAS_FOV, position: [0, 0, CAMERA_DISTANCE] }}>

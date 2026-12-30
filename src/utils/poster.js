@@ -1,5 +1,6 @@
+import { drawGlow, GLOW_REACH, glowAt } from './glow.js'
 import { phasePath } from './phasePath.js'
-import { MOON_IN_CANVAS } from './view.js'
+import { MOON_IN_CANVAS, pose } from './view.js'
 
 const WIDTH = 1080
 const HEIGHT = 1350
@@ -16,13 +17,9 @@ export async function makePoster({ moon, date, renderMoon }) {
   const display = size('--poster-display')
   const diameter = size('--poster-moon')
   const edition = `No. ${moon.lunation}`
-  const words = moon.phaseName.split(' ')
-
-  const [thin, thick] = [size('--wght-new'), size('--wght-full')]
-  const nameFont = `${Math.round(thin + (thick - thin) * moon.illumination)} ${display}px ${token('--font')}`
-  const editionFont = `500 ${size('--poster-edition')}px ${token('--font')}`
-  const dateFont = `500 ${size('--poster-date')}px ${token('--font')}`
-  await Promise.all([[nameFont, moon.phaseName], [editionFont, edition], [dateFont, date]].map((f) => document.fonts.load(...f)))
+  const nameFont = `400 ${display}px ${token('--font')}`
+  const dataFont = `400 ${size('--poster-text')}px ${token('--mono')}`
+  await Promise.all([[nameFont, moon.phaseName], [dataFont, edition + date]].map((f) => document.fonts.load(...f)))
 
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
@@ -31,11 +28,14 @@ export async function makePoster({ moon, date, renderMoon }) {
   c.fillStyle = token('--bg')
   c.fillRect(0, 0, WIDTH, HEIGHT)
 
-  // Moon, centered between the name and the date.
-  const nameBottom = margin + display * 0.95 * 2
-  const dateTop = HEIGHT - margin - size('--poster-date') * 2
-  const middle = (nameBottom + dateTop) / 2
+  // Edition and date above, the moon between, the name below.
+  const middle = (HEIGHT - display * 0.55) / 2
   const side = diameter / MOON_IN_CANVAS
+  const { x, y, light } = glowAt(pose(moon.angle).sun, moon.illumination)
+  const wide = Math.round(diameter * GLOW_REACH)
+  c.globalAlpha = light
+  c.drawImage(drawGlow(wide, token('--glow'), size('--glow-strength')), (WIDTH - wide + x * diameter) / 2, middle + (y * diameter - wide) / 2)
+  c.globalAlpha = 1
   if (renderMoon) {
     c.imageSmoothingQuality = 'high'
     c.drawImage(renderMoon(side * 2), (WIDTH - side) / 2, middle - side / 2, side, side)
@@ -46,28 +46,26 @@ export async function makePoster({ moon, date, renderMoon }) {
     c.fillStyle = token('--moon-dark-target')
     c.fill(new Path2D('M0 -1A1 1 0 0 1 0 1A1 1 0 0 1 0 -1Z'))
     c.fillStyle = token('--moon-albedo')
+    c.rotate(-pose(moon.angle).lean)
     c.fill(new Path2D(phasePath(moon.angle)))
     c.restore()
   }
 
+  const track = (name, font) => (c.letterSpacing = `${parseFloat(token(name)) * size(font)}px`)
+  c.font = dataFont
+  track('--track-data', '--poster-text')
+  const top = margin + c.measureText('N').actualBoundingBoxAscent
   c.fillStyle = token('--ink')
-  c.font = editionFont
+  c.fillText(edition, margin, top)
   c.textAlign = 'right'
-  const capHeight = (text) => c.measureText(text).actualBoundingBoxAscent
-  c.fillText(edition, WIDTH - margin, margin + capHeight('N'))
+  c.fillStyle = token('--ink-soft')
+  c.fillText(date, WIDTH - margin, top)
+
   c.textAlign = 'left'
-
-  c.font = nameFont
-  c.letterSpacing = `${parseFloat(token('--track-display')) * display}px`
-  const top = margin + capHeight('N')
-  words.forEach((word, line) => c.fillText(word, margin, top + line * display * 0.95))
-  c.letterSpacing = '0px'
-
-  c.fillStyle = token('--hairline')
-  c.fillRect(margin, dateTop, WIDTH - 2 * margin, 2)
   c.fillStyle = token('--ink')
-  c.font = dateFont
-  c.fillText(date, margin, HEIGHT - margin)
+  c.font = nameFont
+  track('--track-display', '--poster-display')
+  c.fillText(moon.phaseName, margin - display * 0.05, HEIGHT - margin)
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('poster: no image'))), 'image/png')

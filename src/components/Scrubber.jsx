@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react'
 import { DAY, RANGE } from '../hooks/useMoonTime.js'
+import { formatMark } from '../utils/format.js'
 import { nextPhase } from '../utils/lunarMath.js'
 
 const place = (days) => ({ left: `${((days + RANGE) / (2 * RANGE)) * 100}%` })
@@ -40,10 +41,12 @@ export default memo(function Scrubber({ ref, center, goTo, nudge }) {
     <div className="scrubber">
       <div className="ruler" aria-hidden="true">
         {TICKS.map((day) => (
-          <i key={day} className={day === 0 ? 'tick today' : 'tick'} style={place(day)} />
+          <i key={day} className={day === 0 ? 'tick today' : day % 5 ? 'tick' : 'tick fifth'} style={place(day)} />
         ))}
         {marks.map(({ days, kind }) => (
-          <i key={`${kind}${Math.round(days)}`} className={`mark ${kind}`} style={place(days)} />
+          <span key={`${kind}${Math.round(days)}`} className={`mark ${kind}`} style={place(days)}>
+            <span data-edge={days < 3 - RANGE ? 'start' : days > RANGE - 3 ? 'end' : undefined}>{formatMark(center + days * DAY)}</span>
+          </span>
         ))}
       </div>
       <input

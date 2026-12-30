@@ -14,6 +14,10 @@ const dayFormat = new Intl.DateTimeFormat(undefined, {
   weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
 })
 
+const markFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+
+/** The day of a new or full moon, on the scrubber. */
+export const formatMark = (ms) => markFormat.format(ms)
 /** A chosen date, the same in every time zone. */
 export const formatDay = (ms) => dayFormat.format(ms)
 /** The selected moment, in the viewer's time zone. */
@@ -27,9 +31,3 @@ export function formatEvent(date) {
 }
 export const formatPercent = (share) => `${(share * 100).toFixed(1)}%`
 export const formatAge = (days) => `${days.toFixed(1)} days`
-
-/** Whole days and hours left, for example "22d 16h". */
-export function formatWait(ms) {
-  const hours = Math.max(0, Math.floor(ms / HOUR))
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`
-}

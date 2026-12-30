@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { formatAge, formatEvent, formatPercent, formatWait } from './format.js'
+import { formatAge, formatEvent, formatPercent } from './format.js'
 import { getMoon } from './lunarMath.js'
 
 const HOUR = 3600000
@@ -7,9 +7,6 @@ const HOUR = 3600000
 it('formats readouts', () => {
   expect(formatPercent(0.4956)).toBe('49.6%')
   expect(formatAge(21.84)).toBe('21.8 days')
-  expect(formatWait((22 * 24 + 16.9) * HOUR)).toBe('22d 16h')
-  expect(formatWait(8 * 24 * HOUR + 1)).toBe('8d 0h')
-  expect(formatWait(-5)).toBe('0d 0h')
 })
 
 it('rounds events to the nearest hour', () => {

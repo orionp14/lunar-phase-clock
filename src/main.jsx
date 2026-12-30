@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
-import '@fontsource-variable/inter-tight'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
 import './styles/tokens.css'
 import './styles/layout.css'
 import App from './App.jsx'

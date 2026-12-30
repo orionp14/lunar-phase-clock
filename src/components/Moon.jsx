@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useState } from 'react'
 import DragDisc from './DragDisc.jsx'
+import MoonGlow from './MoonGlow.jsx'
 import PhaseDisc from './PhaseDisc.jsx'
 
 // Three.js is most of the site's weight, so it loads after the page is already readable.
@@ -30,28 +31,24 @@ class SceneBoundary extends Component {
 }
 
 /** The moon at the time in the `displayDate` ref. Run every function in `redraws` after changing it. */
-export default function Moon({ displayDate, redraws, firstEdition, lastEdition, onDrag, capture }) {
+export default function Moon({ displayDate, redraws, onDrag, onRelease, capture }) {
   const [webgl] = useState(hasWebGL)
   const [drawn, setDrawn] = useState(false) // the 3D moon is on screen
 
   return (
     <div className="moon" aria-hidden="true">
-      {!drawn && <PhaseDisc displayDate={displayDate} redraws={redraws} />}
+      <MoonGlow displayDate={displayDate} redraws={redraws} />
+      <PhaseDisc covered={drawn} displayDate={displayDate} redraws={redraws} />
       {webgl && (
         <SceneBoundary onFail={() => setDrawn(false)}>
-          <Suspense>
-            <MoonScene
-              displayDate={displayDate}
-              redraws={redraws}
-              firstEdition={firstEdition}
-              lastEdition={lastEdition}
-              onDrawn={setDrawn}
-              capture={capture}
-            />
-          </Suspense>
+          <div className="scene" data-drawn={drawn}>
+            <Suspense>
+              <MoonScene displayDate={displayDate} redraws={redraws} onDrawn={setDrawn} capture={capture} />
+            </Suspense>
+          </div>
         </SceneBoundary>
       )}
-      <DragDisc displayDate={displayDate} onDrag={onDrag} />
+      <DragDisc displayDate={displayDate} onDrag={onDrag} onRelease={onRelease} />
     </div>
   )
 }
