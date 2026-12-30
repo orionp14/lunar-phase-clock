@@ -1,0 +1,151 @@
+/* Two layouts from one grid. Upright screens stack heading, moon and controls. Wide ones
+   let the moon rise between the heading and the edition number. */
+
+.clock {
+  height: 100%;
+  container-type: size;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+}
+
+.heading, .catalogue { z-index: 1; padding-top: max(var(--margin), env(safe-area-inset-top)); pointer-events: none; }
+.heading { grid-area: 1 / 1; padding-left: max(var(--margin), env(safe-area-inset-left)); display: grid; justify-content: start; }
+.catalogue { grid-area: 1 / 2; padding-right: max(var(--margin), env(safe-area-inset-right)); text-align: right; }
+
+/* Phase name: weight follows illumination, and the reserved room never changes. */
+.phase, .phase-room span {
+  grid-area: 1 / 1;
+  margin: 0;
+  font: var(--type-display);
+  letter-spacing: var(--track-display);
+  white-space: pre-line;
+}
+.phase { font-weight: calc(var(--wght-new) + (var(--wght-full) - var(--wght-new)) * var(--lit, 0)); }
+.phase span { display: block; }
+.phase-room { grid-area: 1 / 1; display: grid; visibility: hidden; }
+.phase-room span { font-weight: var(--wght-full); }
+.date { margin: var(--gap) 0 0; width: 0; white-space: nowrap; }
+
+.find { display: flex; align-items: center; gap: var(--gap); width: 0; min-height: var(--tap); white-space: nowrap; }
+.find > * { flex: none; pointer-events: auto; }
+.find button {
+  padding: 0;
+  height: var(--tap);
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: var(--type-label);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+.find button:hover { color: var(--ink); text-decoration-color: currentColor; }
+.find input {
+  padding: var(--gap-small);
+  border: 1px solid var(--ink-soft);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font: var(--type-field);
+}
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.edition { margin: 0; font: var(--type-edition); font-variant-numeric: tabular-nums; }
+.reset {
+  position: relative;
+  margin-top: var(--gap);
+  padding: var(--gap-small) var(--gap);
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: var(--type-label);
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--dur-ui), visibility var(--dur-ui);
+}
+.reset[data-shown='true'] { visibility: visible; opacity: 1; }
+.reset::after { content: ''; position: absolute; inset: 50% 0 auto; height: var(--tap); translate: 0 -50%; }
+.reset:hover { background: var(--ink); color: var(--bg); }
+
+/* The moon is 90% of its square, so 56 / 0.9 makes it 56% of the smaller side. */
+.stage { grid-area: 2 / 1 / 3 / 3; min-height: 0; display: grid; place-content: center; }
+.moon { position: relative; width: calc(56cqmin / 0.9); aspect-ratio: 1; pointer-events: none; }
+.phase-disc { position: absolute; inset: 0; fill: var(--moon-dark-target); }
+.phase-disc path { fill: var(--moon-albedo); }
+.drag-disc {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.drag-disc[data-dragging] { cursor: grabbing; }
+
+.controls {
+  grid-area: 3 / 1 / 4 / 3;
+  z-index: 1;
+  padding: 0 max(var(--margin), env(safe-area-inset-right)) max(var(--margin), env(safe-area-inset-bottom))
+    max(var(--margin), env(safe-area-inset-left));
+}
+
+/* Scrubber: a ruler drawn behind a native range input. */
+.scrubber { position: relative; height: var(--tap); --thumb: 3px; --tick: 0.5rem; }
+.ruler { position: absolute; inset: 0 calc(var(--thumb) / 2); border-bottom: 1px solid var(--hairline); }
+.tick { position: absolute; bottom: 0; width: 1px; height: var(--tick); margin-left: -0.5px; background: var(--ink-soft); }
+.tick.today { width: 2px; height: calc(var(--tick) * 2); margin-left: -1px; background: var(--ink); }
+.mark { position: absolute; bottom: calc(var(--tick) * 2.5); width: var(--tick); height: var(--tick); margin-left: calc(var(--tick) / -2); border-radius: 50%; }
+.mark.new { background: var(--moon-dark-target); }
+.mark.full { background: var(--moon-albedo); }
+
+.scrubber input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.scrubber input::-webkit-slider-runnable-track { height: 100%; background: none; }
+.scrubber input::-moz-range-track { height: 100%; background: none; }
+.scrubber input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 100%; background: var(--accent); }
+.scrubber input::-moz-range-thumb { width: var(--thumb); height: 100%; border: 0; border-radius: 0; background: var(--accent); }
+
+.readouts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin: var(--gap) 0 0; }
+.readouts dt { color: var(--ink-soft); }
+.readouts dd { margin: 0; white-space: nowrap; }
+.readouts .value { font: var(--type-readout); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 40rem) {
+  .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-aspect-ratio: 5/4) {
+  .stage { grid-row: 1 / 3; }
+}
+/* Nearly square: save a row by setting the links beside the date. */
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 1249/1000) {
+  .date { grid-area: 2 / 1; }
+  .find { grid-area: 2 / 1; margin: var(--gap) 0 0 13rem; min-height: 0; height: 1lh; }
+}
+/* A phone on its side: stack the links in the narrow space left of the moon. */
+@media (min-aspect-ratio: 5/4) and (max-height: 30rem) {
+  .date { margin-top: var(--gap-small); }
+  .find { flex-direction: column; align-items: start; gap: 0; min-height: 0; }
+  .find button { height: 1.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reset { transition: none; }
+}
